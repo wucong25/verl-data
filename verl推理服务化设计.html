@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="content-type" content="text/html;charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+  <title>verl推理服务化设计</title>
+  <style>
+    html {
+      width: 100%;
+    }
+
+    body {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .katex {
+      font-size: inherit !important;
+    }
+
+    .katex .stretchy, .katex .vlist {
+      display: none;
+    }
+
+    .markdown-body .markdown-toc ul {
+      list-style: none;
+    }
+
+    .markdown-body h1 {
+      border-bottom: 1px solid #eee;
+      padding-bottom: 8px;
+    }
+
+    img, svg {
+      max-width: 100%;
+    }
+
+    table {
+      border-collapse: collapse;
+      display: block;
+      overflow: auto;
+      word-break: keep-all;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+
+    table thead tr, table thead tr {
+      background-color: #F8F8F8;
+    }
+
+    table th {
+      font-weight: bold;
+    }
+
+    table th, table td {
+      padding: 6px 13px;
+      border: 1px solid #ddd;
+    }
+
+    .markdown-body a {
+      color: rgb(3, 102, 214);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    a:hover, a:active {
+      text-decoration: underline;
+      outline: 0;
+    }
+
+    blockquote {
+      font-style: unset;
+      font-size: 1em;
+      text-align: justify;
+      color: #999;
+      border-left: 4px solid #ddd;
+      padding-left: 20px;
+      margin-left: 0;
+    }
+
+    ul, ol {
+      padding-left: 2em;
+    }
+
+    ol.linenums {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    ul li, ol li {
+      line-height: 25px;
+    }
+
+    code, pre code {
+      font-family: Consolas, Menlo, Monaco, SimSun, system-ui;
+      font-weight: normal;
+    }
+
+    code {
+      padding: 1px 4px;
+      margin: 0 2px;
+      font-size: 0.95em;
+      border-radius: 5px;
+      border: none;
+      background: #f6f6f6!important;
+    }
+
+    pre code {
+      display: inline;
+      max-width: initial;
+      padding: 0;
+      margin: 0;
+      overflow: initial;
+      line-height: inherit;
+      word-wrap: normal;
+      background-color: transparent;
+      border: 0;
+      font-size: 1em;
+    }
+
+    pre ol, code ol {
+      list-style: none;
+      padding: 0;
+      margin: 0 2px;
+    }
+
+    pre ol li, code ol li {
+      line-height: 16px;
+    }
+
+    ol.linenums li code {
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    .ms-preview-container pre, .ms-html-preview pre {
+      padding: 15px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      border-radius: 5px;
+      background-color: rgb(246, 248, 250);
+    }
+
+    .markdown-body .task-list-item-checkbox {
+      width: 14px;
+      height: 14px;
+      margin-left: -18px;
+    }
+
+    .markdown-body .task-list-item-checkbox, .markdown-body .task-list-item-content {
+      vertical-align: middle;
+    }
+
+    .str {
+      color: #080;
+    }
+
+    /* string content */
+    .kwd {
+      color: #008;
+    }
+
+    /* a keyword */
+    .com {
+      color: #800;
+    }
+
+    /* a comment */
+    .typ {
+      color: #606;
+    }
+
+    /* a type name */
+    .lit {
+      color: #066;
+    }
+
+    /* a literal value */
+    /* punctuation, lisp open bracket, lisp close bracket */
+    .pun, .opn, .clo {
+      color: rgb(106, 115, 125);
+    }
+
+    .tag {
+      color: #008;
+    }
+
+    /* a markup tag name */
+    .atn {
+      color: #606;
+    }
+
+    /* a markup attribute name */
+    .atv {
+      color: #080;
+    }
+
+    /* a markup attribute value */
+    .dec, .var {
+      color: #606;
+    }
+
+    /* a declaration; a variable name */
+    .fun {
+      color: red;
+    }
+
+    .pln {
+      color: #000;
+    }
+
+    .mermaid > svg,
+    .mermaid .actor,
+    .mermaid .messageText,
+    .mermaid .noteText,
+    .mermaid .loopText,
+    .mermaid .labelText {
+      font-size: 13px;
+    }
+
+    .code-copy-btn {
+      display: none;
+    }
+
+    .markdown-body .highlight.linenums.hljs table{
+      border-collapse: collapse!important;
+      border-top: none!important;
+      border-bottom: none!important;
+      border-left: none!important;
+      border-right: none!important;
+    }
+
+    .markdown-body .highlight.linenums.hljs table tr,
+    .markdown-body .highlight.linenums.hljs table td {
+      border: none!important;
+      background-color: unset!important;
+    }
+  </style>
+</head>
+<body>
+<div class="markdown-body ms-preview-container" style="font-family: &quot;HarmonyOS Sans&quot; !important; font-size: 16px !important; padding: 20px;" previewcontainer="true"><h1 data-row="0" id="%E4%B8%80%E3%80%81verl%20%E5%BD%93%E5%89%8D%E7%9A%84%E6%8E%A8%E7%90%86%E6%9E%B6%E6%9E%84%E5%8F%8A%E6%9C%8D%E5%8A%A1%E5%8C%96%E5%9F%BA%E7%A1%80"><span data-row="0">一、verl 当前的推理架构及服务化基础</span></h1>
+<p data-row="2"><span data-row="2">从 v0.7 开始，verl 移除了传统的 SPMD Rollout 模式，默认采用 Server-based Rollout，支持请求级调度、Continuous Batching，以及 Agent 多轮异步交互。</span><br data-row="">
+<span data-row="3">当前架构图：</span><br data-row="">
+<img src="file:///D:\markdown\images\1798523801944_image.png" alt="" data-row-end="5" data-row="2"></p>
+<table data-row-end="16" data-row="6">
+<thead>
+<tr data-row="6"><th><strong data-row="6"><span data-row="6">模块</span></strong></th><th><strong data-row="6"><span data-row="6">当前职责</span></strong></th><th><strong data-row="6"><span data-row="6">服务化改造方向</span></strong></th></tr>
+</thead>
+<tbody>
+<tr data-row=""><td><span data-row="">RayPPOTrainer</span></td><td><span data-row="">RL 训练流程编排</span></td><td><span data-row="">不再负责推理实例生命周期</span></td></tr>
+<tr data-row=""><td><span data-row="">AgentLoopManager</span></td><td><span data-row="">Agent Worker 管理、任务分发</span></td><td><span data-row="">对接远端推理资源池</span></td></tr>
+<tr data-row=""><td><span data-row="">AgentLoopWorker</span></td><td><span data-row="">多轮交互、轨迹生成</span></td><td><span data-row="">保留 Ray 异步调用</span></td></tr>
+<tr data-row=""><td><span data-row="">LLMServerClient</span></td><td><span data-row="">推理请求及路由</span></td><td><span data-row="">演进为统一推理服务 SDK</span></td></tr>
+<tr data-row=""><td><span data-row="">LLMServerManager</span></td><td><span data-row="">推理实例及资源池管理</span></td><td><span data-row="">独立常驻服务</span></td></tr>
+<tr data-row=""><td><span data-row="">RolloutReplica</span></td><td><span data-row="">推理实例抽象</span></td><td><span data-row="">保留，支持独立部署</span></td></tr>
+<tr data-row=""><td><span data-row="">CheckpointEngineManager</span></td><td><span data-row="">权重同步及通信编排</span></td><td><span data-row="">解耦训练与推理资源管理</span></td></tr>
+<tr data-row=""><td><span data-row="">CheckpointEngine</span></td><td><span data-row="">权重传输</span></td><td><span data-row="">保留 HCCL/NCCL/RDMA 等通道</span></td></tr>
+</tbody>
+</table>
+<h1 data-row="17" id="%E4%BA%8C%E3%80%81verl%20%E5%BD%93%E5%89%8Dpd%E5%88%86%E7%A6%BB%E6%9E%B6%E6%9E%84%E5%9B%BE"><span data-row="17">二、verl 当前pd分离架构图</span></h1>
+<p data-row="18"><span data-row="18">根据当前主分支源码，verl 的 vLLM PD 分离实际上已经采用了两级调度。</span><br data-row="">
+<img src="file:///D:\markdown\images\1798524286033_image.png" alt="" data-row-end="22" data-row="18"><br data-row="">
+<span data-row="20">第一级调度：选择 Prefill 实例</span><br data-row="">
+<span data-row="21">源码位置 verl/workers/rollout/llm_server.py</span></p>
+<p data-row="23"><span data-row="23">简化后的逻辑如下。</span></p>
+<div class="code-block" data-row="25" data-row-end="37"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-python">server_id, server = <span class="hljs-keyword">await</span> self._acquire_server(
+    request_id,
+    prompt_ids=prompt_ids,
+)
+
+output = <span class="hljs-keyword">await</span> server.generate.remote(
+    request_id=request_id,
+    prompt_ids=prompt_ids,
+    sampling_params=sampling_params,
+)
+</code></pre></div>
+<p data-row="38"><span data-row="38">其中 _acquire_server() 通过负载均衡器获取目标 Server 的 Ray ActorHandle，然后直接调用目标实例。</span></p>
+<p data-row="40"><span data-row="40">当前 LLMServerManager 已经支持通过 router_config_path 或 load_balancer_cls 扩展路由策略。</span></p>
+<p data-row="42"><span data-row="42">第二级调度：选择 Decode 实例</span><br data-row="">
+<span data-row="43">源码位置 verl/workers/rollout/vllm_rollout/vllm_async_server.py</span></p>
+<p data-row="45"><span data-row="45">目前主要通过以下两个函数实现：</span></p>
+<ul data-row="46">
+<li data-row="46"><span data-row="46">_select_decode_peer()</span></li>
+<li data-row="47"><span data-row="47">_pd_dispatch()</span><br data-row="">
+<span data-row="48">简化逻辑如下。</span></li>
+</ul>
+<div class="code-block" data-row="50" data-row-end="69"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-python"><span class="hljs-keyword">async</span> <span class="hljs-keyword">def</span> <span class="hljs-title function_">_pd_dispatch</span>(<span class="hljs-params">self, ...</span>):
+
+    <span class="hljs-comment"># 1. 轮询选择 Decode 实例</span>
+    decode_peer = self._select_decode_peer()
+
+    <span class="hljs-comment"># 2. 本地执行 Prefill</span>
+    prefill_out = <span class="hljs-keyword">await</span> self.generate(...)
+
+    <span class="hljs-comment"># 3. 构造 KV Transfer 参数</span>
+    decode_kv_params = ...
+
+    <span class="hljs-comment"># 4. Ray RPC 调用 Decode</span>
+    <span class="hljs-keyword">return</span> <span class="hljs-keyword">await</span> decode_peer.generate.remote(
+        prompt_ids,
+        sampling_params,
+        kv_transfer_params=decode_kv_params,
+    )
+</code></pre></div>
+<p data-row="69"><span data-row="69">当前 _select_decode_peer() 采用的是 Round Robin 策略。</span><br data-row="">
+<span data-row="70">当前方案的问题：</span></p>
+<table data-row-end="78" data-row="71">
+<thead>
+<tr data-row="71"><th><span data-row="71">问题</span></th><th><span data-row="71">影响</span></th></tr>
+</thead>
+<tbody>
+<tr data-row=""><td><span data-row="">P、D 分别进行调度</span></td><td><span data-row="">缺乏全局联合负载均衡</span></td></tr>
+<tr data-row=""><td><span data-row="">Decode 使用轮询</span></td><td><span data-row="">无法感知不同请求的生成长度和实际负载</span></td></tr>
+<tr data-row=""><td><span data-row="">Decode 候选实例受 Peer 列表限制</span></td><td><span data-row="">无法直接实现全局任意 P/D 配对</span></td></tr>
+<tr data-row=""><td><span data-row="">缺乏统一 KV Cache 感知调度</span></td><td><span data-row="">难以充分利用多轮 Agent 的前缀缓存</span></td></tr>
+<tr data-row=""><td><span data-row="">缺少全局 Token 工作量估计</span></td><td><span data-row="">请求数量均衡不代表计算量均衡</span></td></tr>
+</tbody>
+</table>
+<p data-row="79"><span data-row="79">当前方案的问题</span><br data-row="">
+<span data-row="80">当前vllm-router已经支持 HTTP 和部分gRPC 后端，但从公开路由接口来看，目前还未找到一个可以直接完成 P/D 选址、只返回目标实例、由外部 Ray 自行执行请求的标准 API。</span></p>
+<p data-row="82"><span data-row="82">直接接入vllm-router可能引入以下开销。</span></p>
+<table data-row-end="92" data-row="84">
+<thead>
+<tr data-row="84"><th><span data-row="84">开销</span></th><th><span data-row="84">原因</span></th></tr>
+</thead>
+<tbody>
+<tr data-row=""><td><span data-row="">序列化开销</span></td><td><span data-row="">Token IDs、LogProb 等数据进行 JSON 编解码</span></td></tr>
+<tr data-row=""><td><span data-row="">额外数据转发</span></td><td><span data-row="">请求和结果经过 Router</span></td></tr>
+<tr data-row=""><td><span data-row="">CPU 开销</span></td><td><span data-row="">HTTP 协议解析、数据转换</span></td></tr>
+<tr data-row=""><td><span data-row="">多模态数据传输</span></td><td><span data-row="">图片、视频等大对象可能需要额外编码或复制</span></td></tr>
+<tr data-row=""><td><span data-row="">RL 专用字段适配</span></td><td><span data-row="">MoE Routing Replay、训练版本信息需要扩展协议</span></td></tr>
+<tr data-row=""><td><span data-row="">多层调度</span></td><td><span data-row="">verl 和 vLLM Router 可能重复进行调度</span></td></tr>
+</tbody>
+</table>
+<h1 data-row="94" id="%E6%96%B9%E6%A1%88%E4%B8%80%EF%BC%9AvLLM%20Router%20%E5%8F%AA%E8%B4%9F%E8%B4%A3%E9%80%89%E5%9D%80%EF%BC%8CRay%20%E8%B4%9F%E8%B4%A3%E5%AE%9E%E9%99%85%E6%89%A7%E8%A1%8C"><span data-row="94">方案一：vLLM Router 只负责选址，Ray 负责实际执行</span></h1>
+<p data-row="95"><span data-row="95">将 vLLM Router 从完整的 HTTP 反向代理扩展为同时支持独立调度决策的服务。</span><br data-row="">
+<span data-row="96">总体架构：</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(1).png" alt="" data-row-end="98" data-row="95"></p>
+<p data-row="99"><span data-row="99">整个系统分为三个通信平面。</span><br data-row="">
+<span data-row="100">通信平面    传输内容    通信方式</span><br data-row="">
+<span data-row="101">调度控制面   请求特征、实例负载、路由结果  HTTP/gRPC</span><br data-row="">
+<span data-row="102">推理数据面   Token IDs、LogProb、多模态、Routing Replay    Ray RPC / ObjectRef</span><br data-row="">
+<span data-row="103">KV 数据面  KV Cache    Mooncake/NIXL/Ascend Connector</span><br data-row="">
+<span data-row="104">HTTP 只需要传递调度所需的元数据。</span></p>
+<p data-row="106"><strong data-row="106"><span data-row="106">需要给 vLLM Router 新增路由接口</span></strong><br data-row="">
+<span data-row="107">建议在 vLLM Router 中新增以下接口，属于设计方案，当前并非原生 API。</span><br data-row="">
+<span data-row="108">请求接口</span></p>
+<div class="code-block" data-row="110" data-row-end="113"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-bash">POST /v1/route
+</code></pre></div>
+<div class="code-block" data-row="115" data-row-end="126"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-json"><span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">"request_id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"req_001"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"session_id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"agent_001"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"model"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"qwen3-30b"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"prompt_length"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">8192</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"max_tokens"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">4096</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"policy_version"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">128</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"priority"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span>
+<span class="hljs-punctuation">}</span>
+</code></pre></div>
+<p data-row="127"><span data-row="127">返回结果</span></p>
+<div class="code-block" data-row="129" data-row-end="138"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-json"><span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">"route_id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"route_1024"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"prefill_id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"prefill_2"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"decode_id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"decode_5"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"topology_version"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">12</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"lease_ms"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">30000</span>
+<span class="hljs-punctuation">}</span>
+</code></pre></div>
+<p data-row="139"><span data-row="139">改造后的完整时序</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(2).png" alt="" data-row-end="141" data-row="139"></p>
+<h2 data-row="142" id="%E6%96%B9%E6%A1%88%E4%BA%8C%EF%BC%9A%E5%B0%86%20vLLM%20Router%20%E7%9A%84%20Rust%20%E8%B0%83%E5%BA%A6%E8%83%BD%E5%8A%9B%E5%B5%8C%E5%85%A5%20Ray%20Actor"><span data-row="142">方案二：将 vLLM Router 的 Rust 调度能力嵌入 Ray Actor</span></h2>
+<p data-row="143"><span data-row="143">如果更加关注极致性能，这个方案值得考虑。</span></p>
+<p data-row="145"><span data-row="145">因为 vLLM Router 本身是 Rust 实现，并且已有 Python 与 Rust 的绑定基础。</span></p>
+<p data-row="147"><span data-row="147">可以进一步将其调度模块抽取成独立的 Rust Library，通过 PyO3 暴露给 Python，然后直接嵌入 verl 的 LLMServerManager。</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(3).png" alt="" data-row-end="149" data-row="147"></p>
+<h2 data-row="150" id="%E6%96%B9%E6%A1%88%E4%B8%89%EF%BC%9A%E4%B8%8D%E4%BF%AE%E6%94%B9%20vLLM%20Router%EF%BC%8CHTTP%20%E4%BC%A0%E5%BC%95%E7%94%A8%EF%BC%8CRay%20%E4%BC%A0%E6%95%B0%E6%8D%AE"><span data-row="150">方案三：不修改 vLLM Router，HTTP 传引用，Ray 传数据</span></h2>
+<p data-row="151"><span data-row="151">核心思想是 HTTP 请求只携带请求标识，大对象通过 Ray Object Store 传递。</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(4).png" alt="" data-row-end="153" data-row="151"></p>
+<p data-row="154"><span data-row="154">具体实现过程：</span></p>
+<ol data-row="155">
+<li data-row="155"><span data-row="155">AgentLoop 将大对象放入 Ray Object Store。</span></li>
+<li data-row="156"><span data-row="156">通过一个 Ray Registry 保存 request_id → ObjectRef 映射，并持有强引用。</span></li>
+<li data-row="157"><span data-row="157">HTTP 请求携带 request_id 及 Router 必需的兼容字段。</span></li>
+<li data-row="158"><span data-row="158">vLLM Router 将 HTTP 请求路由到目标 Adapter。</span></li>
+<li data-row="159"><span data-row="159">Adapter 根据 request_id 获取真实数据，通过 Ray 调用推理实例。</span></li>
+<li data-row="160"><span data-row="160">推理结果也可以通过 ObjectRef 返回，由 HTTP 仅传递逻辑结果标识。</span><br data-row="">
+<span data-row="161">注意，需要让 Adapter 完整兼容 Router 的 P/D 请求格式、KV 握手、健康检查及响应协议，不能只发送一个任意格式的 ID 就期望原生 Router 正常运行。</span><br data-row="">
+<span data-row="162">方案存在的问题</span></li>
+</ol>
+<ul data-row="163">
+<li data-row="163"><span data-row="163">仍然存在多次 HTTP 请求。</span></li>
+<li data-row="164"><span data-row="164">需要额外维护 ObjectRef 的生命周期。</span></li>
+<li data-row="165"><span data-row="165">多了一层 HTTP 到 Ray 的协议转换。</span></li>
+<li data-row="166"><span data-row="166">缺少真实 Prompt 时，可能影响 Cache Aware 路由。</span></li>
+</ul>
+<p data-row="168"><span data-row="168">因此，这个方案适合 vLLM Router 无法修改、同时存在大量多模态数据的场景。</span></p>
+<h2 data-row="171" id="Dynamo%20Recipe%20%E7%9A%84%E6%80%BB%E4%BD%93%E6%9E%B6%E6%9E%84"><span data-row="171">Dynamo Recipe 的总体架构</span></h2>
+<p data-row="172"><img src="file:///D:\markdown\images\mermaid-diagram(5).png" alt="" data-row-end="174" data-row="172"><br data-row="">
+<span data-row="173">这个架构有四个关键设计。</span></p>
+<ul data-row="174">
+<li data-row="174"><span data-row="174">每个 Rollout Pool 共享一个 Dynamo Frontend。</span></li>
+<li data-row="175"><span data-row="175">每个节点由一个 Ray Server Actor 管理本节点的推理进程。</span></li>
+<li data-row="176"><span data-row="176">Dynamo 负责实际的推理请求调度和 KV Cache 感知负载均衡。</span></li>
+<li data-row="177"><span data-row="177">verl 继续负责资源分配、训练编排、权重更新及引擎休眠唤醒。</span><br data-row="">
+<span data-row="178">只有资源池的首节点负责启动 Frontend、etcd 和 NATS，其余节点启动推理 Worker，并接入共享的 Dynamo 服务。</span><br data-row="">
+<span data-row="179">Dynamo Frontend 是 Dynamo 推理系统的统一请求入口（API Gateway），负责接收推理请求、请求预处理、Worker 发现、负载均衡、请求分发以及结果后处理。</span></li>
+</ul>
+<p data-row="181"><span data-row="181">可以把它理解为：</span></p>
+<ul data-row="182">
+<li data-row="182"><span data-row="182">vLLM/SGLang：负责真正执行模型计算。</span></li>
+<li data-row="183"><span data-row="183">Dynamo Frontend：负责接收请求、理解请求、选择推理 Worker、组织请求执行。</span></li>
+<li data-row="184"><span data-row="184">Dynamo Router：负责决定请求应该发给哪个 Worker。</span></li>
+<li data-row="185"><span data-row="185">Dynamo Runtime：负责 Dynamo 各个组件之间的通信和运行时管理。</span><br data-row="">
+<span data-row="186">Dynamo 内部还有独立的 Request Plane、Event Plane 和 Response Plane。官方架构中，Frontend 可以把 Tokenized Request 通过内部 Request Plane 发送给 Worker。</span><br data-row="">
+<img src="file:///D:\markdown\images\1798606009891_image.png" alt="" data-row-end="188" data-row="185"></li>
+</ul>
+<p data-row="190"><strong data-row="190"><span data-row="190">verl 负载均衡方案</span></strong><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(6).png" alt="" data-row-end="195" data-row="190"><br data-row="">
+<span data-row="192">无论底层有多少个推理 Worker，这个资源池只向 verl 暴露一个逻辑 Replica 和 Server Handle。</span><br data-row="">
+<span data-row="193">在 V1 异步训练模式下，原有的 GlobalRequestLoadBalancer 仍然存在，但对于该资源池，它只需要返回唯一的 Server，实际负载均衡由 Dynamo KV Router 完成。</span><br data-row="">
+<span data-row="194">这样还可以继续复用 verl 的：</span></p>
+<ul data-row="195">
+<li data-row="195"><span data-row="195">Partial Rollout。</span></li>
+<li data-row="196"><span data-row="196">Abort / Resume。</span></li>
+<li data-row="197"><span data-row="197">FullyAsyncLLMServerClient。</span></li>
+<li data-row="198"><span data-row="198">模型版本信息聚合。</span></li>
+<li data-row="199"><span data-row="199">AgentLoop 的原有调用接口。</span></li>
+</ul>
+<p data-row="201"><img src="file:///D:\markdown\images\mermaid-diagram(7).png" alt="" data-row-end="203" data-row="201"><br data-row="">
+<span data-row="202">保留了 Token-in-Token-out 的语义</span></p>
+<p data-row="204"><span data-row="204">总结：</span></p>
+<table data-row-end="213" data-row="205">
+<thead>
+<tr data-row="205"><th><span data-row="205">问题</span></th><th><span data-row="205">Dynamo 的解决方式</span></th></tr>
+</thead>
+<tbody>
+<tr data-row=""><td><span data-row="">HTTP 是否造成重新分词</span></td><td><span data-row="">直接传递 Token IDs，避免文本重新分词</span></td></tr>
+<tr data-row=""><td><span data-row="">HTTP 是否存在额外通信开销</span></td><td><span data-row="">仍然存在协议处理及序列化开销</span></td></tr>
+<tr data-row=""><td><span data-row="">是否保留 Ray Actor 管理</span></td><td><span data-row="">保留</span></td></tr>
+<tr data-row=""><td><span data-row="">是否保留 Ray 到实际 Worker 的直连</span></td><td><span data-row="">默认路径没有</span></td></tr>
+<tr data-row=""><td><span data-row="">是否通过 HTTP 传输全部 KV Cache</span></td><td><span data-row="">否，使用专用 KV 传输机制</span></td></tr>
+<tr data-row=""><td><span data-row="">是否通过生成接口同步模型权重</span></td><td><span data-row="">否，权重独立传输</span></td></tr>
+</tbody>
+</table>
+<p data-row="214"><span data-row="214">Dynamo Recipe 的 PD 分离方案</span></p>
+<p data-row="216"><img src="file:///D:\markdown\images\mermaid-diagram(8).png" alt="" data-row-end="217" data-row="216"></p>
+<h2 data-row="220" id="verl%E7%BB%93%E5%90%88dynamo%E6%96%B9%E6%A1%88"><span data-row="220">verl结合dynamo方案</span></h2>
+<p data-row="221"><span data-row="221">保留这三层抽象，同时将请求调度和数据传输进一步解耦。</span><br data-row="">
+<span data-row="222">推理请求应该发送给哪个实例，交给 Router。实际请求如何到达对应实例，交给 Ray 通信层。</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(9).png" alt="" data-row-end="224" data-row="221"></p>
+<p data-row="225"><span data-row="225">对于verl来说，整体的结构太过于臃肿，需要充分利用vllm-router的能力，同时充分保障ray RPC的高速传输。</span></p>
+<p data-row="227"><img src="file:///D:\markdown\images\verl与vLLMRouter集成架构图.png" alt="" data-row-end="228" data-row="227"></p>
+<p data-row="229"><span data-row="229">时序图：</span><br data-row="">
+<img src="file:///D:\markdown\images\mermaid-diagram(10).png" alt="" data-row-end="231" data-row="229"></p>
+<p data-row="232"><strong data-row="232"><span data-row="232">逐层解析</span></strong></p>
+<ol data-row="233">
+<li data-row="233"><span data-row="233">训练侧：负责 RL 流程，不再直接管理推理实例</span><br data-row="">
+<span data-row="234">图中有三个核心组件。</span></li>
+</ol>
+<p data-row="236"><strong data-row="236"><span data-row="236">（1）AgentLoopWorker</span></strong></p>
+<p data-row="238"><span data-row="238">负责 Agent 的多轮交互，是推理请求的发起者。</span></p>
+<p data-row="240"><span data-row="240">例如一个 Coding Agent 任务：</span></p>
+<div class="code-block" data-row="242" data-row-end="257"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-undefined">用户任务
+   ↓
+AgentLoopWorker
+   ↓
+请求模型生成代码
+   ↓
+执行代码
+   ↓
+获取执行结果
+   ↓
+再次请求模型
+   ↓
+生成最终轨迹
+</code></pre></div>
+<p data-row="257"><span data-row="257">AgentLoopWorker 不需要知道当前请求由哪台机器上的 Prefill 实例处理，也不需要知道 Decode 实例的具体地址。</span></p>
+<p data-row="259"><span data-row="259">它只需要调用统一的推理接口。</span><br data-row="">
+<span data-row="260">LLMServerClient</span></p>
+<p data-row="262"><span data-row="262">这是训练侧与推理服务之间的核心接口。</span></p>
+<p data-row="264"><span data-row="264">它应该承担：</span></p>
+<ul data-row="265">
+<li data-row="265"><span data-row="265">请求构造。</span></li>
+<li data-row="266"><span data-row="266">Token IDs 传递。</span></li>
+<li data-row="267"><span data-row="267">Sampling 参数传递。</span></li>
+<li data-row="268"><span data-row="268">LogProb 获取。</span></li>
+<li data-row="269"><span data-row="269">Streaming 接收。</span></li>
+<li data-row="270"><span data-row="270">请求取消。</span></li>
+<li data-row="271"><span data-row="271">超时和异常处理。</span><br data-row="">
+<span data-row="272">将其定位为统一推理 SDK，而不是绑定某种具体的通信协议。</span></li>
+</ul>
+<p data-row="274"><span data-row="274">例如：</span></p>
+<div class="code-block" data-row="276" data-row-end="282"><div class="code-copy-btn" >复制</div><pre class="highlight linenums"><code data-highlighted="yes" class="hljs language-csharp"><span class="hljs-keyword">await</span> llm_server_client.generate(
+    input_ids=input_ids,
+    sampling_params=sampling_params,
+)
+</code></pre></div>
+<p data-row="282"><span data-row="282">底层可以选择 Ray RPC 或 HTTP。</span></p>
+<p data-row="284"><strong data-row="284"><span data-row="284">（3）RayPPOTrainer</span></strong></p>
+<p data-row="286"><span data-row="286">负责 RL 训练主流程：</span></p>
+<ul data-row="287">
+<li data-row="287"><span data-row="287">Rollout 数据收集。</span></li>
+<li data-row="288"><span data-row="288">Reward 计算。</span></li>
+<li data-row="289"><span data-row="289">Advantage 计算。</span></li>
+<li data-row="290"><span data-row="290">Policy 更新。</span></li>
+<li data-row="291"><span data-row="291">触发权重同步。</span><br data-row="">
+<span data-row="292">它通过服务控制层申请推理资源，而不是直接创建和管理每个推理 Engine。</span></li>
+</ul>
+<p data-row="294"><strong data-row="294"><span data-row="294">2. 服务控制层：负责推理服务的生命周期</span></strong><br data-row="">
+<span data-row="295">这是整个架构中最重要的管理层，主要由 Ray Actor 承载。</span></p>
+<p data-row="297"><strong data-row="297"><span data-row="297">（1）LLMServerManager</span></strong></p>
+<p data-row="299"><span data-row="299">可以理解为一个推理服务管理入口。</span></p>
+<p data-row="301"><span data-row="301">主要负责：</span></p>
+<ol data-row="302">
+<li data-row="302"><span data-row="302">创建和销毁 RolloutPool。</span></li>
+<li data-row="303"><span data-row="303">管理推理实例。</span></li>
+<li data-row="304"><span data-row="304">协调 Worker 注册。</span></li>
+<li data-row="305"><span data-row="305">获取 Router Endpoint。</span></li>
+<li data-row="306"><span data-row="306">管理推理服务状态。</span></li>
+<li data-row="307"><span data-row="307">协调 Policy Version 更新。</span><br data-row="">
+<span data-row="308">需要注意：这里的 LLMServerManager 仍然可以复用 verl 现有实现，但如果希望推理资源跨训练 Job 共享，后续还需要将全局服务控制器独立出来。</span></li>
+</ol>
+<p data-row="310"><span data-row="310">（2）Worker Registry</span></p>
+<p data-row="312"><span data-row="312">负责维护推理实例注册信息。</span><br data-row="">
+<span data-row="313">它相当于服务控制层的实例信息中心。</span><br data-row="">
+<span data-row="314">例如：</span></p>
+<table data-row-end="323" data-row="315">
+<thead>
+<tr data-row="315"><th><span data-row="315">字段</span></th><th><span data-row="315">示例</span></th><th><span data-row="315">用途</span></th></tr>
+</thead>
+<tbody>
+<tr data-row=""><td><code><span data-row="">worker_id</span></code></td><td><code><span data-row="">prefill-001</span></code></td><td><span data-row="">实例标识</span></td></tr>
+<tr data-row=""><td><code><span data-row="">role</span></code></td><td><code><span data-row="">prefill</span></code></td><td><span data-row="">实例角色</span></td></tr>
+<tr data-row=""><td><code><span data-row="">endpoint</span></code></td><td><code><span data-row="">10.0.0.1:8000</span></code></td><td><span data-row="">服务地址</span></td></tr>
+<tr data-row=""><td><code><span data-row="">policy_version</span></code></td><td><code><span data-row="">10</span></code></td><td><span data-row="">权重版本</span></td></tr>
+<tr data-row=""><td><code><span data-row="">status</span></code></td><td><code><span data-row="">ready</span></code></td><td><span data-row="">实例状态</span></td></tr>
+<tr data-row=""><td><code><span data-row="">pool_id</span></code></td><td><code><span data-row="">pool-a</span></code></td><td><span data-row="">所属资源池</span></td></tr>
+</tbody>
+</table>
+<p data-row="324"><strong data-row="324"><span data-row="324">（3）Policy Version Manager</span></strong></p>
+<p data-row="326"><span data-row="326">负责维护训练策略版本和推理实例版本之间的关系。</span></p>
+<p data-row="328"><span data-row="328">它不负责实际传输权重，而是负责版本状态、更新协调和可用性管理。</span></p>
+<p data-row="330"><mark data-row=""><strong data-row="330"><span data-row="330">（4）Router Adapter</span></strong></mark></p>
+<p data-row="332"><mark data-row=""><span data-row="332">这是新增的关键模块。</span></mark></p>
+<p data-row="334"><span data-row="334">它的职责是连接 verl 的 Worker Registry 和 vLLM Router：</span></p>
+<ul data-row="335">
+<li data-row="335"><span data-row="335">把 Ray Worker 注册信息转换为 Router 能识别的 Worker 信息。</span></li>
+<li data-row="336"><span data-row="336">将 Worker 的启动、停止、故障状态同步给 Router。</span></li>
+<li data-row="337"><span data-row="337">配置 Prefill/Decode Worker Pool。</span></li>
+<li data-row="338"><span data-row="338">获取 Router 的服务地址。</span></li>
+<li data-row="339"><span data-row="339">适配不同 Router 的接口差异。</span><br data-row="">
+<span data-row="340">注意：它不是另一个 PD Router，而是一个控制面适配器。</span></li>
+</ul>
+<p data-row="342"><strong data-row="342"><span data-row="342">（5）RolloutPool / Replica</span></strong></p>
+<p data-row="344"><span data-row="344">负责推理资源池和具体实例的管理。</span></p>
+<p data-row="346"><span data-row="346">一个 Pool 可以包含多个 Prefill 和 Decode Worker。</span></p>
+<p data-row="348"><span data-row="348">这样可以支持多个模型、不同并行策略和不同推理资源池。</span></p>
+<p data-row="350"><strong data-row="350"><span data-row="350">3. 调度层：vLLM Router 是整个架构的核心</span></strong><br data-row="">
+<span data-row="351">这一层是集成 vLLM Router 后最大的变化。</span><br data-row="">
+<span data-row="352">原来需要自己实现：Load Tracker+KV Indexer+PD Router，现在可以将这些能力收敛到 vLLM Router 内部。</span></p>
+<p data-row="354"><strong data-row="354"><span data-row="354">（1）Load Tracker：负载监控</span></strong></p>
+<p data-row="356"><span data-row="356">负责感知各个推理实例的负载：</span></p>
+<ul data-row="357">
+<li data-row="357"><span data-row="357">当前请求数量。</span></li>
+<li data-row="358"><span data-row="358">Prefill 队列长度。</span></li>
+<li data-row="359"><span data-row="359">Decode 活跃请求数。</span></li>
+<li data-row="360"><span data-row="360">GPU/NPU 资源使用情况。</span></li>
+<li data-row="361"><span data-row="361">剩余 KV Cache 容量。</span><br data-row="">
+<span data-row="362">Router 根据负载选择合适的 Worker。</span></li>
+</ul>
+<p data-row="364"><strong data-row="364"><span data-row="364">（2）KV Indexer：KV Cache 状态索引</span></strong></p>
+<p data-row="366"><span data-row="366">负责感知各个 Worker 上已经缓存的 Prefix KV。</span><br data-row="">
+<span data-row="367">当一个新请求包含 Prefix A、B 时，Router 可以优先考虑缓存命中更好的 Worker。</span><br data-row="">
+<strong data-row="368"><span data-row="368">（3）PD Scheduler：Prefill / Decode 调度</span></strong><br data-row="">
+<span data-row="369">负责选择：</span></p>
+<ul data-row="370">
+<li data-row="370"><span data-row="370">哪个 Prefill Worker 负责计算 Prompt。</span></li>
+<li data-row="371"><span data-row="371">哪个 Decode Worker 接收 KV Cache。</span></li>
+<li data-row="372"><span data-row="372">Decode Worker 是否有足够的剩余容量。</span></li>
+<li data-row="373"><span data-row="373">是否可以复用已有的 KV Cache。</span><br data-row="">
+<span data-row="374">vLLM Router 已经支持 PD 模式下的独立 Prefill、Decode 调度策略，以及 KV-aware 调度。</span></li>
+</ul>
+<p data-row="376"><strong data-row="376"><span data-row="376">4. 节点执行层：真正执行推理的地方</span></strong><br data-row="">
+<span data-row="377">这部分由 Prefill 和 Decode 两种 Server Actor 组成。</span><br data-row="">
+<span data-row="378">Prefill Server Actor</span></p>
+<p data-row="380"><span data-row="380">负责管理 Prefill 实例：</span></p>
+<ul data-row="381">
+<li data-row="381"><span data-row="381">启动 vLLM Ascend Engine。</span></li>
+<li data-row="382"><span data-row="382">加载模型权重。</span></li>
+<li data-row="383"><span data-row="383">接收 Prefill 请求。</span></li>
+<li data-row="384"><span data-row="384">执行 Prompt 计算。</span></li>
+<li data-row="385"><span data-row="385">产生 KV Cache。</span></li>
+<li data-row="386"><span data-row="386">发起 KV Transfer。</span><br data-row="">
+<span data-row="387">Decode Server Actor</span></li>
+</ul>
+<p data-row="389"><span data-row="389">负责管理 Decode 实例：</span></p>
+<ul data-row="390">
+<li data-row="390"><span data-row="390">启动 Decode Engine。</span></li>
+<li data-row="391"><span data-row="391">加载模型权重。</span></li>
+<li data-row="392"><span data-row="392">接收 Decode 请求。</span></li>
+<li data-row="393"><span data-row="393">接收 Prefill 传输的 KV Cache。</span></li>
+<li data-row="394"><span data-row="394">执行自回归 Token 生成。</span></li>
+<li data-row="395"><span data-row="395">返回 Token IDs 和 LogProb。</span></li>
+</ul>
+<p data-row="397"><span data-row="397">KV Transfer 可以使用 NIXL、Mooncake 或昇腾适配的 KV Connector</span></p>
+</div>
+</body>
+</html>
